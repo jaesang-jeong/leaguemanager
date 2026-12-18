@@ -2925,41 +2925,30 @@ function getBuyablePool() {
 }
 
 function renderTransferBuy(el) {
-    const q = transferFilter.search.trim().toLowerCase();
-    let pool = getBuyablePool().filter(item => {
-        if (transferFilter.league !== 'ALL' && item.sourceType !== transferFilter.league) return false;
-        if (transferFilter.pos !== 'ALL' && item.player.pos !== transferFilter.pos) return false;
-        if (q && !item.player.name.toLowerCase().includes(q) && !item.sourceName.toLowerCase().includes(q)) return false;
-        return true;
-    });
-
-    pool.sort((a, b) => {
-        if (transferFilter.sort === 'ovr') return b.player.ovr - a.player.ovr;
-        if (transferFilter.sort === 'pot') return b.player.pot - a.player.pot;
-        if (transferFilter.sort === 'value') return a.player.value - b.player.value;
-        if (transferFilter.sort === 'age') return a.player.age - b.player.age;
-        return 0;
-    });
+    const totalCount = getBuyablePool().length;
 
     el.innerHTML = `
         <div class="bg-navy-900 border border-slate-800 rounded-2xl p-3.5 mb-4 flex flex-wrap items-center gap-2.5">
             <div class="relative flex-1 min-w-[180px]">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-                <input type="text" value="${transferFilter.search}" oninput="transferFilter.search=this.value; renderTransferBuy(document.getElementById('transfer-body'));" placeholder="선수명 또는 소속팀 검색 (예: 음바페, 이강인, 살라...)" class="w-full bg-navy-950 border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                <input id="transfer-search-input" type="text" placeholder="선수명 또는 소속팀 검색 (예: 음바페, 이강인, 살라...)" class="w-full bg-navy-950 border border-slate-700 rounded-xl pl-8 pr-8 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                <button id="transfer-search-clear" type="button" onclick="clearTransferSearch()" class="${transferFilter.search ? '' : 'hidden'} absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 text-xs" title="검색어 지우기">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
-            <select onchange="transferFilter.league=this.value; renderTransferBuy(document.getElementById('transfer-body'));" class="bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
-                <option value="ALL" ${transferFilter.league === 'ALL' ? 'selected' : ''}>전체 리그 (${getBuyablePool().length})</option>
+            <select onchange="transferFilter.league=this.value; renderTransferBuyList();" class="bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
+                <option value="ALL" ${transferFilter.league === 'ALL' ? 'selected' : ''}>전체 리그 (${totalCount})</option>
                 <option value="WORLD" ${transferFilter.league === 'WORLD' ? 'selected' : ''}>${state.edition === 'UCL' ? 'EPL 타 구단 · 국대 · 레전드' : '해외 리그 · 국대 · 레전드'}</option>
                 <option value="EPL" ${transferFilter.league === 'EPL' ? 'selected' : ''}>${state.edition === 'UCL' ? 'UCL 16강 타 구단' : 'EPL 타 구단'}</option>
             </select>
-            <select onchange="transferFilter.pos=this.value; renderTransferBuy(document.getElementById('transfer-body'));" class="bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
+            <select onchange="transferFilter.pos=this.value; renderTransferBuyList();" class="bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
                 <option value="ALL" ${transferFilter.pos === 'ALL' ? 'selected' : ''}>전 포지션</option>
                 <option value="FW" ${transferFilter.pos === 'FW' ? 'selected' : ''}>FW 공격수</option>
                 <option value="MF" ${transferFilter.pos === 'MF' ? 'selected' : ''}>MF 미드필더</option>
                 <option value="DF" ${transferFilter.pos === 'DF' ? 'selected' : ''}>DF 수비수</option>
                 <option value="GK" ${transferFilter.pos === 'GK' ? 'selected' : ''}>GK 골키퍼</option>
             </select>
-            <select onchange="transferFilter.sort=this.value; renderTransferBuy(document.getElementById('transfer-body'));" class="bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
+            <select onchange="transferFilter.sort=this.value; renderTransferBuyList();" class="bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
                 <option value="ovr" ${transferFilter.sort === 'ovr' ? 'selected' : ''}>능력치순</option>
                 <option value="pot" ${transferFilter.sort === 'pot' ? 'selected' : ''}>잠재력순</option>
                 <option value="value" ${transferFilter.sort === 'value' ? 'selected' : ''}>저렴한 가격순</option>
@@ -2981,32 +2970,88 @@ function renderTransferBuy(el) {
                             <th class="py-3 px-3 text-right">협상</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800/70">
-                        ${pool.slice(0, 65).map(item => {
-                            const p = item.player;
-                            const isWorld = item.sourceType === 'WORLD';
-                            return `
-                                <tr class="hover:bg-navy-800/60 transition">
-                                    <td class="py-2.5 px-3 font-bold text-white">${p.name}</td>
-                                    <td class="py-2.5 px-2">
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isWorld ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30' : 'bg-purple-500/15 text-purple-300 border border-purple-500/30'}">${item.sourceName}</span>
-                                    </td>
-                                    <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${posBadgeClass(p.pos)}">${p.pos}</span></td>
-                                    <td class="py-2.5 px-2 text-center text-slate-300">${p.age}</td>
-                                    <td class="py-2.5 px-2 text-center"><span class="font-black text-emerald-400">${p.ovr}</span> <span class="text-slate-500">/ ${p.pot}</span></td>
-                                    <td class="py-2.5 px-2 text-right font-extrabold text-amber-300">${fmtMoney(p.value)}</td>
-                                    <td class="py-2.5 px-3 text-right">
-                                        <button onclick="openNegotiationModal('${p.id}', '${item.sourceClubId || 'WORLD'}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">영입 협상</button>
-                                    </td>
-                                </tr>
-                            `;
-                        }).join('')}
-                        ${pool.length === 0 ? `<tr><td colspan="7" class="py-10 text-center text-slate-500">조건에 맞는 선수가 없습니다.</td></tr>` : ''}
-                    </tbody>
+                    <tbody id="transfer-buy-tbody" class="divide-y divide-slate-800/70"></tbody>
                 </table>
             </div>
         </div>
     `;
+
+    const searchInput = document.getElementById('transfer-search-input');
+    if (searchInput) {
+        searchInput.value = transferFilter.search;
+        const onSearchChange = () => {
+            transferFilter.search = searchInput.value;
+            const clearBtn = document.getElementById('transfer-search-clear');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !transferFilter.search);
+            renderTransferBuyList();
+        };
+        searchInput.addEventListener('input', onSearchChange);
+        searchInput.addEventListener('compositionend', onSearchChange);
+    }
+
+    renderTransferBuyList();
+}
+
+function clearTransferSearch() {
+    transferFilter.search = '';
+    const searchInput = document.getElementById('transfer-search-input');
+    if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+    }
+    const clearBtn = document.getElementById('transfer-search-clear');
+    if (clearBtn) clearBtn.classList.add('hidden');
+    renderTransferBuyList();
+}
+
+function renderTransferBuyList() {
+    const tbody = document.getElementById('transfer-buy-tbody');
+    if (!tbody) return;
+
+    const q = transferFilter.search.trim().toLowerCase();
+    const qNoSpace = q.replace(/\s+/g, '');
+    let pool = getBuyablePool().filter(item => {
+        if (transferFilter.league !== 'ALL' && item.sourceType !== transferFilter.league) return false;
+        if (transferFilter.pos !== 'ALL' && item.player.pos !== transferFilter.pos) return false;
+        if (q) {
+            const pName = (item.player.name || '').toLowerCase();
+            const sName = (item.sourceName || '').toLowerCase();
+            const matched =
+                pName.includes(q) ||
+                sName.includes(q) ||
+                (qNoSpace && (pName.replace(/\s+/g, '').includes(qNoSpace) || sName.replace(/\s+/g, '').includes(qNoSpace)));
+            if (!matched) return false;
+        }
+        return true;
+    });
+
+    pool.sort((a, b) => {
+        if (transferFilter.sort === 'ovr') return b.player.ovr - a.player.ovr;
+        if (transferFilter.sort === 'pot') return b.player.pot - a.player.pot;
+        if (transferFilter.sort === 'value') return a.player.value - b.player.value;
+        if (transferFilter.sort === 'age') return a.player.age - b.player.age;
+        return 0;
+    });
+
+    tbody.innerHTML = pool.slice(0, 65).map(item => {
+        const p = item.player;
+        const isWorld = item.sourceType === 'WORLD';
+        return `
+            <tr class="hover:bg-navy-800/60 transition">
+                <td class="py-2.5 px-3 font-bold text-white">${p.name}</td>
+                <td class="py-2.5 px-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isWorld ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30' : 'bg-purple-500/15 text-purple-300 border border-purple-500/30'}">${item.sourceName}</span>
+                </td>
+                <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${posBadgeClass(p.pos)}">${p.pos}</span></td>
+                <td class="py-2.5 px-2 text-center text-slate-300">${p.age}</td>
+                <td class="py-2.5 px-2 text-center"><span class="font-black text-emerald-400">${p.ovr}</span> <span class="text-slate-500">/ ${p.pot}</span></td>
+                <td class="py-2.5 px-2 text-right font-extrabold text-amber-300">${fmtMoney(p.value)}</td>
+                <td class="py-2.5 px-3 text-right">
+                    <button onclick="openNegotiationModal('${p.id}', '${item.sourceClubId || 'WORLD'}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">영입 협상</button>
+                </td>
+            </tr>
+        `;
+    }).join('') + (pool.length === 0 ? `<tr><td colspan="7" class="py-10 text-center text-slate-500">조건에 맞는 선수가 없습니다.</td></tr>` : '');
 }
 
 // 이적료 협상 모달
